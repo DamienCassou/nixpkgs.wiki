@@ -131,11 +131,25 @@ a dedicated `emacs.nix` file such as:
         auctex         # ; LaTeX mode
         beacon         # ; highlight my cursor when scrolling
         nameless       # ; hide current package name everywhere in elisp code
-      ]))
+      ]) ++ [
+        pkgs.notmuch  # From main packages set
+      ])
 
-The result of this configuration should be an `emacs` command which
-launches Emacs with all of your chosen packages in the load path. You
-can make sure you did it write by executing this in a terminal:
+The first non-comment line in this file (`{ pkgs ? ... }`) indicates
+that the whole file represent a function. The `let` expression below
+defines a `myEmacs` binding pointing to the current stable version of
+Emacs. This binding is here to separate the choice of the Emacs binary
+from the specification of the required packages. The rest of the file
+specifies the list of packages to install. In the example, 2 packages
+(`magit` and `zerodark-theme`) are taken from MELPA stable, 2 packages
+(`undo-tree` and `zoom-frm`) are taken from MELPA, 3 packages are
+taken from GNU ELPA, and 1 package (`notmuch`) is taken from a nixpkgs
+derivation which contains an Emacs mode.
+
+The result of building this configuration should be an `emacs` command
+which launches Emacs with all of your chosen packages in the
+`load-path`. You can make sure you did it write by executing this in a
+terminal:
 
     $ nix-build emacs.nix
     $ ./result/bin/emacs -q
@@ -185,82 +199,33 @@ In this case, the next `nix-env -f ~/.nixpkgs/system.nix --install`
 will take care of adding your emacs to the `PATH` environment
 variable.
 
-Advanced configuration
+Advanced Emacs Configuration
 ----------------------
 
-### Mixing stable and unstable packages
+If you want, you can tweak the Emacs package itself from your
+`emacs.nix`. For example, if you want to have a GTK+3-based Emacs
+instead of the default GTK+2-based binary and remove the automatically
+generated `emacs.desktop` (useful is you only use `emacsclient`), you
+can change your file `emacs.nix` in this way:
 
-MELPA Stable is a smaller, less bleeding-edge archive of packages. It is
-accessible under the `melpaStablePackages` attribute.
-
-To see names and versions of MELPA Stable packages, run:
-
-    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg.melpaStablePackages
-
-In addition, some other software in the Nixpkgs collection includes an
-Emacs mode.
-
-Emacs extensions from various sources can (in most cases) be mixed into
-the same `emacsWithPackages` derivation. For example:
-
-    with pkgs.emacsPackagesNg;
-    {
-      myEmacs = emacsWithPackages [
-        auctex  # from ELPA
-        melpaStablePackages.magit
-        melpaPackages.docker-tramp
-        pkgs.notmuch  # From main packages set
-      ];
-    }
-
-### Playing around with the Emacs compilation flags
-
-To use a custom emacs package, for example, one built with GTK+ 3:
+    { pkgs ? import <nixpkgs> {} }:
 
     let
-      emacs = pkgs.emacs24.override {
-        withGTK2 = false;
+      myEmacs = pkgs.lib.overrideDerivation (pkgs.emacs.override {
+        # Use gtk3 instead of the default gtk2
         withGTK3 = true;
-        enableTTYTrueColor = true;
-      };
-      emacsPackages = pkgs.emacsPackagesNgGen emacs;
-      myEmacs = with emacsPackages; emacsWithPackages (with melpaPackages; [
-        # ...
-      ]);
-    in
-    {
-      environment.systemPackages = [ myEmacs ];
-    }
+        withGTK2 = false;
+      }) (attrs: {
+        # I don't want emacs.desktop file because I only use
+        # emacsclient.
+        postInstall = attrs.postInstall + ''
+          rm $out/share/applications/emacs.desktop
+        '';
+      });
+    in [...]
 
-### Adding a package which isn't in ELPA or MELPA
-
-For example, the following package isn't in an Emacs package repository,
-but does contain a handy elisp file `git-modeline.el`.
-
-    { stdenv, fetchFromGitHub, emacs }:
-    stdenv.mkDerivation {
-      name = "git-emacs-20141204";
-
-      src = fetchFromGitHub {
-        owner  = "tsgates";
-        repo   = "git-emacs";
-        rev    = "5c7e8c546c7e99a2424d484b253c1581bfd7ff7d";
-        sha256 = "0g839pzmipjlv32r0gh166jn3na5d0wh2w1sia2k4yx1w0ch1bsx";
-      };
-
-      buildInputs = [ emacs ];
-
-      buildPhase = ''
-        emacs -L . --batch -f batch-byte-compile *.el
-      '';
-
-      installPhase = ''
-        install -d $out/share/emacs/site-lisp
-        install *.el *.elc $out/share/emacs/site-lisp
-      '';
-
-      meta.license = stdenv.lib.licenses.gpl2Plus;
-    }
+After building this file as explained above, you will get an
+GTK3-based Emacs binary pre-loaded with your favorite packages.
 
 Running Emacs as a Service
 ==========================
@@ -360,6 +325,38 @@ Accessing man pages
 
 Note:
 -----
+
+I remove the following because I think it is incomplete and I don't want to complete it myself:
+
+> Adding a package which isn't in ELPA or MELPA
+>
+> For example, the following package isn't in an Emacs package repository,
+> but does contain a handy elisp file `git-modeline.el`.
+>
+>     { stdenv, fetchFromGitHub, emacs }:
+>     stdenv.mkDerivation {
+>       name = "git-emacs-20141204";
+>
+>       src = fetchFromGitHub {
+>         owner  = "tsgates";
+>         repo   = "git-emacs";
+>         rev    = "5c7e8c546c7e99a2424d484b253c1581bfd7ff7d";
+>         sha256 = "0g839pzmipjlv32r0gh166jn3na5d0wh2w1sia2k4yx1w0ch1bsx";
+>       };
+>
+>       buildInputs = [ emacs ];
+>
+>       buildPhase = ''
+>         emacs -L . --batch -f batch-byte-compile *.el
+>       '';
+>
+>       installPhase = ''
+>         install -d $out/share/emacs/site-lisp
+>         install *.el *.elc $out/share/emacs/site-lisp
+>       '';
+>
+>       meta.license = stdenv.lib.licenses.gpl2Plus;
+>    }
 
 This was converted from the xml with pandoc:
 
