@@ -92,6 +92,12 @@ Emacs packages you need using the derivations from Nixpkgs. The rest
 of this section discusses declarative installation of Emacs packages
 through nixpkgs.
 
+> **Note**
+>
+> This documentation describes the new Emacs packages framework in NixOS
+> 16.03 (`emacsPackagesNg`) which should not be confused with the
+> previous and deprecated framework (`emacs24Packages`).
+
 The first step to declare the list of packages you want in your Emacs
 installation is to create a dedicated derivation. This can be done in
 a dedicated `emacs.nix` file such as:
@@ -127,64 +133,57 @@ a dedicated `emacs.nix` file such as:
         nameless       # ; hide current package name everywhere in elisp code
       ]))
 
-You can test your file...
+The result of this configuration should be an `emacs` command which
+launches Emacs with all of your chosen packages in the load path. You
+can make sure you did it write by executing this in a terminal:
 
-The basic set up looks like this:
+    $ nix-build emacs.nix
+    $ ./result/bin/emacs -q
 
-    { config, pkgs, ... }:
-
-    let
-      myEmacs = with pkgs.emacsPackagesNg;
-      emacsWithPackages (with melpaPackages; [
-        # packages here, for example
-        auctex
-        magit
-        nix-mode
-        # ...
-      ])
-    in {
-      environment.systemPackages = [ myEmacs ];
-    }
-
-The result of this configuration will be an `emacs` command which
-launches Emacs with all of your chosen packages in the load path.
+by typing `M-x package-initialize` and by checking that you can use
+all the packages you want in this Emacs instance. For example, try
+switching to the zerodark theme through `M-x load-theme RET zerodark
+RET y`.
 
 > **Tip**
 >
 > A few popular extensions worth checking out are: auctex, company,
 > edit-server, flycheck, helm, iedit, magit, multiple-cursors,
-> projectile, yasnippet.
+> projectile, and yasnippet.
 
-ELPA packages are attributes of the `emacsPackagesNg` set. MELPA
-packages are attributes of the `emacsPackagesNg.melpaPackages` set.
-Thus, the list of possible packages in ELPA and MELPA can be seen with
+The list of available packages in the various ELPA repositories can be seen with
 the following commands:
 
-    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg
+    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg.elpaPackages
     nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg.melpaPackages
+    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg.melpaStablePackages
+    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg.orgPackages
 
-> **Note**
->
-> This documentation describes the new Emacs packages framework in NixOS
-> 16.03 (`emacsPackagesNg`) which should not be confused with the
-> previous framework (`emacs24Packages`).
+If you are on NixOS, you can install this particular Emacs for all
+users by adding it to the list of system packages. Simply modify your
+file `configuration.nix` to make it contain:
 
-### Installing for a particular user
+    {
+      environment.systemPackages = [
+        [...]
+        (import /path/to/emacs.nix { inherit pkgs; })
+      ];
+    }
 
-To install Emacs with a set of extensions packages into a user profile,
-you can write a small nix expression.
+In this case, the next `nixos-rebuild switch` will take care of adding
+your emacs to the `PATH` environment variable.
 
-    { pkgs ? import <nixpkgs> {} }:
+If you are not on NixOS or want to install this particular Emacs only
+for yourself, you can so so in your file `~/.nixpkgs/system.nix` like
+that:
 
-    with pkgs.emacsPackagesNg;
+    with (import <nixpkgs> {}); {
+      myemacs = import /path/to/emacs.nix { inherit pkgs; };
+    }
 
-    emacsWithPackages [
-      # ... packages here ...
-    ]
-
-The expression can then be installed with:
-
-    nix-env -i -f myemacs.nix
+In this case, the next `nix-env -f ~/.nixpkgs/system.nix --install`
+will take care of adding your emacs to the `PATH` environment
+variable.
 
 Advanced configuration
 ----------------------
