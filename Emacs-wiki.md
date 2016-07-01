@@ -27,7 +27,7 @@ its core is an interpreter for Emacs Lisp, a dialect of the Lisp
 programming language with extensions to support text editing.
 
 Emacs runs within a graphical desktop environment using the X Window
-System, but works equally well on a text terminal. Under Mac OS X, a
+System, but works equally well on a text terminal. Under OS X, a
 "Mac port" edition is available, which uses Apple's native GUI
 frameworks.
 
@@ -40,9 +40,8 @@ control using declarative package management. NixOS even provides a
 Installing Emacs
 ================
 
-Emacs can installed in the normal way for Nix (see
-[???](#sec-package-management)). In addition, a NixOS *service* can be
-enabled.
+Emacs can installed in the normal way for Nix. In addition, a NixOS
+service can be enabled.
 
 The Different Releases of Emacs
 -------------------------------
@@ -62,7 +61,7 @@ attributes belonging to the `pkgs` set:
 `emacs24Macport`
 
 :   Emacs 24 with the "Mac port" patches, providing a more native look
-    and feel under Mac OS X.
+    and feel under OS X.
 
 `emacs25pre`
 
@@ -81,26 +80,54 @@ including a project planner, mail and news reader, debugger interface,
 calendar, and more.
 
 Most extensions are gotten with the Emacs packaging system
-(`package.el`) from [Emacs Lisp Package Archive
-(ELPA)](https://elpa.gnu.org/) and [MELPA](https://melpa.org/).
+(`package.el`) from
+[Emacs Lisp Package Archive (ELPA)](https://elpa.gnu.org/),
+[MELPA](https://melpa.org/),
+[MELPA Stable](https://stable.melpa.org/) and [Org ELPA](http://orgmode.org/elpa.html).
+Nixpkgs is regularly updated to mirror all these archives.
 
 Under NixOS, you can continue to use `package-list-packages` and
-`package-install` to install packages. Alternatively, you can
-declaratively manage the set of Emacs packages using the derivations
-from Nixpkgs.
+`package-install` to install packages. You can also declare the set of
+Emacs packages you need using the derivations from Nixpkgs. The rest
+of this section discusses declarative installation of Emacs packages
+through nixpkgs.
 
-All packages from ELPA, MELPA, and [MELPA
-Stable](https://stable.melpa.org/) are available within Nixpkgs, and are
-regularly regenerated from the package repositories.
+The first step to declare the list of packages you want in your Emacs
+installation is to create a dedicated derivation. This can be done in
+a dedicated `emacs.nix` file such as:
 
-Installing System-Wide (NixOS only)
------------------------------------
+    /*
+    This is a nix expression to build Emacs and some Emacs packages I like
+    from source on any distribution where Nix is installed. This will install
+    all the dependencies from the nixpkgs repository and build the binary files
+    without interfering with the host distribution.
 
-The declarative management of Emacs extension packages is highly
-convenient if you would share exactly the same Emacs configuration
-between different systems and have all necessary packages available.
+    To build the project, type the following from the current directory:
 
-### Declarative Package Installation
+    $ nix-build emacs.nix
+
+    To run the newly compiled executable:
+
+    $ ./result/bin/emacs
+    */
+    { pkgs ? import <nixpkgs> {} }:
+
+    let
+      myEmacs = pkgs.emacs;
+    in
+    (pkgs.emacsPackagesNgGen myEmacs).emacsWithPackages ((with pkgs.emacsPackagesNg.melpaStablePackages; [
+        magit          # ; Integrate git <C-x g>
+        zerodark-theme # ; Nicolas' theme
+        ]) ++ (with pkgs.emacsPackagesNg.melpaPackages; [
+        undo-tree      # ; <C-x u> to show the undo tree
+        zoom-frm       # ; increase/decrease font size for all buffers <C-x C-+>
+      ]) ++ (with pkgs.emacsPackagesNg.elpaPackages; [
+        auctex         # ; LaTeX mode
+        beacon         # ; highlight my cursor when scrolling
+        nameless       # ; hide current package name everywhere in elisp code
+      ]))
+
+You can test your file...
 
 The basic set up looks like this:
 
