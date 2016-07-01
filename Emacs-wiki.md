@@ -1,0 +1,340 @@
+-   [Emacs](#module-services-emacs)
+-   Installing Emacs
+    -   The Different Releases of Emacs
+    -   Adding Packages to Emacs
+    -   Installing System-Wide (NixOS only)
+        -   Declarative Package Installation
+        -   Installing for a particular user
+    -   Advanced configuration
+        -   Mixing stable and unstable packages
+        -   Playing around with the Emacs compilation flags
+        -   Adding a package which isn't in ELPA or MELPA
+-   Running Emacs as a Service
+    -   Enabling the Service
+    -   Per-User Enabling of the Service
+    -   Starting the client
+    -   Configuring the `EDITOR` variable
+-   Configuring Emacs
+    -   A Major Mode for Nix Expressions
+    -   Accessing man pages
+
+Emacs {#module-services-emacs}
+=====
+
+[Emacs](http://www.gnu.org/software/emacs/) is an extensible,
+customizable, self-documenting real-time display editor — and more. At
+its core is an interpreter for Emacs Lisp, a dialect of the Lisp
+programming language with extensions to support text editing.
+
+Emacs runs within a graphical desktop environment using the X Window
+System, but works equally well on a text terminal. Under Mac OS X, a
+"Mac port" edition is available, which uses Apple's native GUI
+frameworks.
+
+Nixpkgs provides a superior environment for running Emacs. It's simple
+to create custom builds by overriding the default packages. Chaotic
+collections of Emacs Lisp code and extensions can be brought under
+control using declarative package management. NixOS even provides a
+`systemd` user service for automatically starting the Emacs daemon.
+
+Installing Emacs
+================
+
+Emacs can installed in the normal way for Nix (see
+[???](#sec-package-management)). In addition, a NixOS *service* can be
+enabled.
+
+The Different Releases of Emacs
+-------------------------------
+
+Nixpkgs defines several basic Emacs packages. The following are
+attributes belonging to the `pkgs` set:
+
+`emacs`; `emacs24`
+
+:   The latest stable version of Emacs 24 using the [GTK+
+    2](http://www.gtk.org) widget toolkit.
+
+`emacs24-nox`
+
+:   Emacs 24 built without any dependency on X11 libraries.
+
+`emacs24Macport`
+
+:   Emacs 24 with the "Mac port" patches, providing a more native look
+    and feel under Mac OS X.
+
+`emacs25pre`
+
+:   A pretest version of what will become the first version of Emacs 25.
+
+If those aren't suitable, then the following imitation Emacs editors are
+also available in Nixpkgs: [Zile](https://www.gnu.org/software/zile/),
+[mg](http://homepage.boetes.org/software/mg/),
+[Yi](http://yi-editor.github.io/).
+
+Adding Packages to Emacs
+------------------------
+
+Emacs includes an entire ecosystem of functionality beyond text editing,
+including a project planner, mail and news reader, debugger interface,
+calendar, and more.
+
+Most extensions are gotten with the Emacs packaging system
+(`package.el`) from [Emacs Lisp Package Archive
+(ELPA)](https://elpa.gnu.org/) and [MELPA](https://melpa.org/).
+
+Under NixOS, you can continue to use `package-list-packages` and
+`package-install` to install packages. Alternatively, you can
+declaratively manage the set of Emacs packages using the derivations
+from Nixpkgs.
+
+All packages from ELPA, MELPA, and [MELPA
+Stable](https://stable.melpa.org/) are available within Nixpkgs, and are
+regularly regenerated from the package repositories.
+
+Installing System-Wide (NixOS only)
+-----------------------------------
+
+The declarative management of Emacs extension packages is highly
+convenient if you would share exactly the same Emacs configuration
+between different systems and have all necessary packages available.
+
+### Declarative Package Installation
+
+The basic set up looks like this:
+
+    { config, pkgs, ... }:
+
+    let
+      myEmacs = with pkgs.emacsPackagesNg;
+      emacsWithPackages (with melpaPackages; [
+        # packages here, for example
+        auctex
+        magit
+        nix-mode
+        # ...
+      ])
+    in {
+      environment.systemPackages = [ myEmacs ];
+    }
+
+The result of this configuration will be an `emacs` command which
+launches Emacs with all of your chosen packages in the load path.
+
+> **Tip**
+>
+> A few popular extensions worth checking out are: auctex, company,
+> edit-server, flycheck, helm, iedit, magit, multiple-cursors,
+> projectile, yasnippet.
+
+ELPA packages are attributes of the `emacsPackagesNg` set. MELPA
+packages are attributes of the `emacsPackagesNg.melpaPackages` set.
+Thus, the list of possible packages in ELPA and MELPA can be seen with
+the following commands:
+
+    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg
+    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg.melpaPackages
+
+> **Note**
+>
+> This documentation describes the new Emacs packages framework in NixOS
+> 16.03 (`emacsPackagesNg`) which should not be confused with the
+> previous framework (`emacs24Packages`).
+
+### Installing for a particular user
+
+To install Emacs with a set of extensions packages into a user profile,
+you can write a small nix expression.
+
+    { pkgs ? import <nixpkgs> {} }:
+
+    with pkgs.emacsPackagesNg;
+
+    emacsWithPackages [
+      # ... packages here ...
+    ]
+
+The expression can then be installed with:
+
+    nix-env -i -f myemacs.nix
+
+Advanced configuration
+----------------------
+
+### Mixing stable and unstable packages
+
+MELPA Stable is a smaller, less bleeding-edge archive of packages. It is
+accessible under the `melpaStablePackages` attribute.
+
+To see names and versions of MELPA Stable packages, run:
+
+    nix-env -f "<nixpkgs>" -qaP -A emacsPackagesNg.melpaStablePackages
+
+In addition, some other software in the Nixpkgs collection includes an
+Emacs mode.
+
+Emacs extensions from various sources can (in most cases) be mixed into
+the same `emacsWithPackages` derivation. For example:
+
+    with pkgs.emacsPackagesNg;
+    {
+      myEmacs = emacsWithPackages [
+        auctex  # from ELPA
+        melpaStablePackages.magit
+        melpaPackages.docker-tramp
+        pkgs.notmuch  # From main packages set
+      ];
+    }
+
+### Playing around with the Emacs compilation flags
+
+To use a custom emacs package, for example, one built with GTK+ 3:
+
+    let
+      emacs = pkgs.emacs24.override {
+        withGTK2 = false;
+        withGTK3 = true;
+        enableTTYTrueColor = true;
+      };
+      emacsPackages = pkgs.emacsPackagesNgGen emacs;
+      myEmacs = with emacsPackages; emacsWithPackages (with melpaPackages; [
+        # ...
+      ]);
+    in
+    {
+      environment.systemPackages = [ myEmacs ];
+    }
+
+### Adding a package which isn't in ELPA or MELPA
+
+For example, the following package isn't in an Emacs package repository,
+but does contain a handy elisp file `git-modeline.el`.
+
+    { stdenv, fetchFromGitHub, emacs }:
+    stdenv.mkDerivation {
+      name = "git-emacs-20141204";
+
+      src = fetchFromGitHub {
+        owner  = "tsgates";
+        repo   = "git-emacs";
+        rev    = "5c7e8c546c7e99a2424d484b253c1581bfd7ff7d";
+        sha256 = "0g839pzmipjlv32r0gh166jn3na5d0wh2w1sia2k4yx1w0ch1bsx";
+      };
+
+      buildInputs = [ emacs ];
+
+      buildPhase = ''
+        emacs -L . --batch -f batch-byte-compile *.el
+      '';
+
+      installPhase = ''
+        install -d $out/share/emacs/site-lisp
+        install *.el *.elc $out/share/emacs/site-lisp
+      '';
+
+      meta.license = stdenv.lib.licenses.gpl2Plus;
+    }
+
+Running Emacs as a Service
+==========================
+
+NixOS provides an optional `systemd` service which launches Emacs daemon
+with the user's login session.
+
+*Source:* `modules/services/editors/emacs.nix`
+
+Enabling the Service
+--------------------
+
+To install and enable the `systemd` user service for Emacs daemon, add
+the following to your `configuration.nix`:
+
+    services.emacs.enable = true;
+    # services.emacs.package = pkgs.emacs24;
+
+The `services.emacs.package` option allows a custom derivation to be
+used, for example, one created by `emacsWithPackages`.
+
+Per-User Enabling of the Service
+--------------------------------
+
+In general, `systemd` user services are globally enabled by symlinks in
+`/etc/systemd/user`. In the case where Emacs daemon is not wanted for
+all users, it's possible to install the service but not globally enable
+it:
+
+    services.emacs.enable = false;
+    services.emacs.install = true;
+
+To enable the `systemd` user service for just the currently logged in
+user, run:
+
+    systemctl --user enable emacs
+
+This will add the symlink `~/.config/systemd/user/emacs.service`.
+
+Starting the client
+-------------------
+
+Ensure that the emacs server is enabled, either by customizing the
+`server-mode` variable, or by adding `(server-start)` to `~/.emacs`.
+
+To connect to the emacs daemon, run one of the following:
+
+    emacsclient FILENAME
+    emacsclient --create-frame  # opens a new frame (window)
+    emacsclient --create-frame --tty  # opens a new frame on the current terminal
+
+Configuring the `EDITOR` variable
+---------------------------------
+
+If `services.emacs.defaultEditor` is true, the `EDITOR` variable will be
+set to a wrapper script which launches `emacsclient`.
+
+Any setting of `EDITOR` in the shell config files will override
+`services.emacs.defaultEditor`, so remove these from `.profile` or
+`.zshenv`.
+
+If you have formed certain bad habits when editing files, these can be
+corrected with a shell alias to the wrapper script:
+
+    alias vi=ec
+
+Configuring Emacs
+=================
+
+The Emacs init file should be changed to load the extension packages at
+startup:
+
+    (require 'package)
+
+    ;; optional. makes unpure packages archives unavailable
+    (setq package-archives nil)
+
+    (setq package-enable-at-startup nil)
+    (package-initialize)
+
+After the declarative emacs package configuration has been tested,
+previously downloaded packages can be cleaned up by removing
+`~/.emacs.d/elpa` (do make a backup first, in case you forgot a
+package).
+
+A Major Mode for Nix Expressions
+--------------------------------
+
+Of interest may be `melpaPackages.nix-mode`, which provides syntax
+highlighting for the Nix language.
+
+Accessing man pages
+-------------------
+
+`M-x man <RET> configuration.nix`
+
+
+Note:
+-----
+
+This was converted from the xml with pandoc:
+
+    pandoc -f docbook -t markdown --toc -s nixos/modules/services/editors/emacs.xml -o nixos-manual-emacs.md
