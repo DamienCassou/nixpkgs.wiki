@@ -1,23 +1,3 @@
--   [Emacs](#module-services-emacs)
--   Installing Emacs
-    -   The Different Releases of Emacs
-    -   Adding Packages to Emacs
-    -   Installing System-Wide (NixOS only)
-        -   Declarative Package Installation
-        -   Installing for a particular user
-    -   Advanced configuration
-        -   Mixing stable and unstable packages
-        -   Playing around with the Emacs compilation flags
-        -   Adding a package which isn't in ELPA or MELPA
--   Running Emacs as a Service
-    -   Enabling the Service
-    -   Per-User Enabling of the Service
-    -   Starting the client
-    -   Configuring the `EDITOR` variable
--   Configuring Emacs
-    -   A Major Mode for Nix Expressions
-    -   Accessing man pages
-
 Emacs {#module-services-emacs}
 =====
 
