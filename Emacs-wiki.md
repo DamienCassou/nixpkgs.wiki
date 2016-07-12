@@ -168,14 +168,16 @@ In this case, the next `nixos-rebuild switch` will take care of adding
 your emacs to the `PATH` environment variable.
 
 If you are not on NixOS or want to install this particular Emacs only
-for yourself, you can so so in your file `~/.nixpkgs/system.nix` like
-that:
+for yourself, you can do so by adding it to your `~/.nixpkgs/config.nix`
+(see [Nixpkgs Manual](https://nixos.org/nixpkgs/manual/#sec-modify-via-packageOverrides)):
 
-    with (import <nixpkgs> {}); {
-      myemacs = import /path/to/emacs.nix { inherit pkgs; };
+    {
+      packageOverrides = super: let self = super.pkgs; in {
+        myemacs = import /path/to/emacs.nix { pkgs = self; };
+      };
     }
 
-In this case, the next `nix-env -f ~/.nixpkgs/system.nix --install`
+In this case, the next `nix-env -f '<nixpkgs>' -i myemacs`
 will take care of adding your emacs to the `PATH` environment
 variable.
 
@@ -319,38 +321,6 @@ example, type `M-x woman RET nixos-rebuild RET`.
 
 Note:
 -----
-
-I remove the following because I think it is incomplete and I don't want to complete it myself:
-
-> Adding a package which isn't in ELPA or MELPA
->
-> For example, the following package isn't in an Emacs package repository,
-> but does contain a handy elisp file `git-modeline.el`.
->
->     { stdenv, fetchFromGitHub, emacs }:
->     stdenv.mkDerivation {
->       name = "git-emacs-20141204";
->
->       src = fetchFromGitHub {
->         owner  = "tsgates";
->         repo   = "git-emacs";
->         rev    = "5c7e8c546c7e99a2424d484b253c1581bfd7ff7d";
->         sha256 = "0g839pzmipjlv32r0gh166jn3na5d0wh2w1sia2k4yx1w0ch1bsx";
->       };
->
->       buildInputs = [ emacs ];
->
->       buildPhase = ''
->         emacs -L . --batch -f batch-byte-compile *.el
->       '';
->
->       installPhase = ''
->         install -d $out/share/emacs/site-lisp
->         install *.el *.elc $out/share/emacs/site-lisp
->       '';
->
->       meta.license = stdenv.lib.licenses.gpl2Plus;
->    }
 
 This was converted from the xml with pandoc:
 
